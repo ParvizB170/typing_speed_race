@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KeyRush - Typing Speed Race</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --correct-color: #22c55e;
+            --incorrect-color: #ef4444;
+            --incorrect-bg: rgba(239, 68, 68, 0.2);
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 850px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+        }
+
+        /* Screens */
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        /* Level Selection */
+        .level-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-easy { background-color: #10b981; }
+        .btn-easy:hover { background-color: #059669; }
+        .btn-medium { background-color: #f59e0b; }
+        .btn-medium:hover { background-color: #d97706; }
+        .btn-hard { background-color: #ef4444; }
+        .btn-hard:hover { background-color: #dc2626; }
+
+        /* Game Screen */
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .stat-item span {
+            color: var(--accent-color);
+            display: block;
+            font-size: 1.4rem;
+            margin-top: 4px;
+        }
+
+        /* Race Track */
+        .race-track {
+            position: relative;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            height: 75px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            padding: 0 35px;
+            overflow: hidden;
+        }
+
+        .track-line {
+            position: absolute;
+            left: 35px;
+            right: 35px;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 2px;
+        }
+
+        .finish-flag {
+            position: absolute;
+            right: 25px;
+            font-size: 1.5rem;
+            z-index: 1;
+        }
+
+        .car {
+            position: absolute;
+            font-size: 1.6rem;
+            transition: left 0.05s linear;
+            transform: translateX(-50%);
+            z-index: 2;
+            left: 35px;
+        }
+
+        .player-car { top: 10px; }
+        .ghost-car { top: 35px; opacity: 0.65; filter: grayscale(30%); }
+
+        .text-display {
+            font-size: 1.8rem;
+            line-height: 1.8;
+            text-align: left;
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            letter-spacing: 0.5px;
+            user-select: none;
+            word-break: break-word;
+            min-height: 160px;
+        }
+
+        /* Character styling */
+        .char {
+            color: var(--text-secondary);
+            transition: color 0.1s, background-color 0.1s;
+        }
+
+        .char.correct {
+            color: var(--correct-color);
+        }
+
+        .char.incorrect {
+            color: var(--incorrect-color);
+            background-color: var(--incorrect-bg);
+            border-radius: 2px;
+        }
+
+        .char.current {
+            border-bottom: 3px solid var(--accent-color);
+        }
+
+        .instructions {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            font-style: italic;
+        }
+
+        /* Results Screen */
+        .results-card {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .result-box {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .result-box h3 {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 6px;
+        }
+
+        .result-box .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .calculation-box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .calculation-box h3 {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+
+        .calculation-box .calc-content {
+            color: var(--accent-color);
+            font-family: monospace;
+            font-size: 1rem;
+            word-break: break-all;
+        }
+
+        /* Chart container */
+        .chart-box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        .chart-box h3 {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+
+        .chart-svg {
+            width: 100%;
+            height: 120px;
+        }
+
+        .pb-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+        }
+
+        /* Hidden input to capture keystrokes */
+        #hidden-input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>KeyRush ⚡</h1>
+            <p>Master your typing speed and accuracy</p>
+        </header>
+
+        <!-- SCREEN 1: LEVEL SELECTION -->
+        <div id="level-screen" class="screen active">
+            <h2>Select Difficulty Level</h2>
+            <p style="margin-top: 10px; color: var(--text-secondary);">Choose a challenge to begin your typing race:</p>
+            <div class="level-buttons">
+                <button class="btn btn-easy" onclick="startGame('easy')">Easy</button>
+                <button class="btn btn-medium" onclick="startGame('medium')">Medium</button>
+                <button class="btn btn-hard" onclick="startGame('hard')">Hard</button>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: GAME SCREEN -->
+        <div id="game-screen" class="screen">
+            <div class="stats-bar">
+                <div class="stat-item">Level <span id="stat-level">-</span></div>
+                <div class="stat-item">Time <span id="stat-time">0.0s</span></div>
+                <div class="stat-item">WPM <span id="stat-wpm">0</span></div>
+                <div class="stat-item">Accuracy <span id="stat-accuracy">100%</span></div>
+            </div>
+
+            <!-- Race Track -->
+            <div class="race-track">
+                <div class="track-line"></div>
+                <div class="finish-flag">🏁</div>
+                <div class="car player-car" id="player-car" title="You">🚗</div>
+                <div class="car ghost-car" id="ghost-car" title="Ghost (Best Run)" style="display: none;">👻</div>
+            </div>
+
+            <div id="text-display" class="text-display" onclick="focusInput()"></div>
+            
+            <div class="instructions">Start typing to begin timer... (Anti-cheat active: paste/drag blocked, correct keys required)</div>
+            <input type="text" id="hidden-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+
+        <!-- SCREEN 3: RESULTS SCREEN -->
+        <div id="results-screen" class="screen">
+            <h2>Race Finished! 🎉</h2>
+            <div id="pb-container"></div>
+            <p style="margin: 5px 0 15px; color: var(--text-secondary);">Here is how you performed:</p>
+            
+            <div class="results-card">
+                <div class="result-box">
+                    <h3>Final WPM</h3>
+                    <div class="value" id="res-wpm">0</div>
+                </div>
+                <div class="result-box">
+                    <h3>Accuracy</h3>
+                    <div class="value" id="res-accuracy">100%</div>
+                </div>
+                <div class="result-box">
+                    <h3>Time Elapsed</h3>
+                    <div class="value" id="res-time">0.0s</div>
+                </div>
+                <div class="result-box">
+                    <h3>Correct Chars</h3>
+                    <div class="value" id="res-chars">0</div>
+                </div>
+            </div>
+
+            <!-- Last 10 Runs Chart -->
+            <div class="chart-box">
+                <h3>Last 10 Runs WPM Trend</h3>
+                <svg id="history-chart" class="chart-svg" viewBox="0 0 500 120" preserveAspectRatio="none">
+                    <!-- SVG Chart rendered dynamically -->
+                </svg>
+            </div>
+
+            <div class="calculation-box">
+                <h3>WPM Formula & Calculation</h3>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 4px;">Formula: WPM = (Correct Characters / 5) / Minutes</div>
+                <div class="calc-content" id="res-calculation">-</div>
+            </div>
+
+            <button class="btn" onclick="resetToLevelScreen()">Choose Another Level</button>
+            <button class="btn btn-easy" style="margin-left: 10px;" onclick="restartGame()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        // 9 Texts Database (3 per level)
+        const textsData = {
+            easy: [
+                "The cat sat on the mat and purred softly.",
+                "Code everyday to learn fast and have fun.",
+                "Sun light shines bright in the clear sky."
+            ],
+            medium: [
+                "Practicing typing for ten minutes each day builds great muscle memory and speed.",
+                "When the quick brown fox jumps over the lazy dog, every single key is tested.",
+                "Programming is a creative journey that combines logic with endless imagination."
+            ],
+            hard: [
+                "In 2026, developers use async/await patterns to handle 500+ network requests smoothly!",
+                "The Fibonacci sequence (0, 1, 1, 2, 3, 5, 8...) appears frequently in nature and code.",
+                "Debugging complex distributed systems requires patience, logs, and robust metric tracking."
+            ]
+        };
+
+        // Game State
+        let currentLevel = 'easy';
+        let currentTextIndex = 0;
+        let currentText = '';
+        let currentIndex = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let isStarted = false;
+        let isFinished = false;
+        let correctCharsCount = 0;
+        let totalTypedCount = 0;
+        let errorsCount = 0;
+
+        // Ghost & Replay State
+        let runCheckpoints = []; // [{t: elapsedMs, p: progressRatio}]
+        let ghostCheckpoints = null; // Loaded from localStorage
+
+        const levelScreen = document.getElementById('level-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const resultsScreen = document.getElementById('results-screen');
+        const textDisplay = document.getElementById('text-display');
+        const hiddenInput = document.getElementById('hidden-input');
+
+        const statLevel = document.getElementById('stat-level');
+        const statTime = document.getElementById('stat-time');
+        const statWpm = document.getElementById('stat-wpm');
+        const statAccuracy = document.getElementById('stat-accuracy');
+        const playerCar = document.getElementById('player-car');
+        const ghostCar = document.getElementById('ghost-car');
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startGame(level) {
+            currentLevel = level;
+            statLevel.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+            
+            // Pick a random text from the level array
+            const texts = textsData[level];
+            currentTextIndex = Math.floor(Math.random() * texts.length);
+            currentText = texts[currentTextIndex];
+
+            // Reset state
+            currentIndex = 0;
+            startTime = null;
+            isStarted = false;
+            isFinished = false;
+            correctCharsCount = 0;
+            totalTypedCount = 0;
+            errorsCount = 0;
+            runCheckpoints = [];
+            clearInterval(timerInterval);
+
+            statTime.textContent = '0.0s';
+            statWpm.textContent = '0';
+            statAccuracy.textContent = '100%';
+
+            // Load ghost run for this text if available in localStorage
+            const storageKey = `keyrush_ghost_${currentLevel}_${currentTextIndex}`;
+            const savedGhost = localStorage.getItem(storageKey);
+            if (savedGhost) {
+                try {
+                    ghostCheckpoints = JSON.parse(savedGhost);
+                    ghostCar.style.display = 'block';
+                } catch (e) {
+                    ghostCheckpoints = null;
+                    ghostCar.style.display = 'none';
+                }
+            } else {
+                ghostCheckpoints = null;
+                ghostCar.style.display = 'none';
+            }
+
+            updateCarPosition(playerCar, 0);
+            updateCarPosition(ghostCar, 0);
+
+            renderText();
+            switchScreen('game-screen');
+            focusInput();
+        }
+
+        function renderText() {
+            textDisplay.innerHTML = '';
+            for (let i = 0; i < currentText.length; i++) {
+                const span = document.createElement('span');
+                span.textContent = currentText[i];
+                span.className = 'char';
+                if (i === 0) span.classList.add('current');
+                textDisplay.appendChild(span);
+            }
+        }
+
+        function focusInput() {
+            hiddenInput.focus();
+        }
+
+        // Keep input focused when clicking game screen
+        document.getElementById('game-screen').addEventListener('click', focusInput);
+
+        // Anti-Cheat: Block pasting and dropping text
+        hiddenInput.addEventListener('paste', (e) => {
+            e.preventDefault();
+            alert('Anti-Cheat: Pasting text is disabled in KeyRush!');
+        });
+        hiddenInput.addEventListener('drop', (e) => {
+            e.preventDefault();
+            alert('Anti-Cheat: Drag and drop is disabled in KeyRush!');
+        });
+
+        hiddenInput.addEventListener('input', (e) => {
+            if (isFinished) return;
+
+            const typedValue = hiddenInput.value;
+            if (typedValue.length === 0) return;
+
+            // Clear input for next character
+            hiddenInput.value = '';
+
+            const charTyped = typedValue[0];
+
+            // Start timer on first keystroke
+            if (!isStarted) {
+                isStarted = true;
+                startTime = Date.now();
+                timerInterval = setInterval(updateTimer, 50);
+            }
+
+            totalTypedCount++;
+            const expectedChar = currentText[currentIndex];
+            const spanElements = textDisplay.querySelectorAll('.char');
+
+            // Anti-Cheat: Require correct character to advance cursor
+            if (charTyped === expectedChar) {
+                spanElements[currentIndex].classList.add('correct');
+                spanElements[currentIndex].classList.remove('incorrect', 'current');
+                currentIndex++;
+                correctCharsCount++;
+
+                // Update current cursor position indicator
+                if (currentIndex < currentText.length) {
+                    spanElements[currentIndex].classList.add('current');
+                }
+            } else {
+                spanElements[currentIndex].classList.add('incorrect');
+                errorsCount++;
+                // Note: currentIndex does NOT advance until the correct key is pressed!
+            }
+
+            // Record checkpoint for ghost replay
+            const elapsedMs = Date.now() - startTime;
+            const progressRatio = currentIndex / currentText.length;
+            runCheckpoints.push({ t: elapsedMs, p: progressRatio });
+
+            updatePlayerProgress();
+            updateStats();
+
+            // Check if finished
+            if (currentIndex >= currentText.length) {
+                finishGame();
+            }
+        });
+
+        function updatePlayerProgress() {
+            const progressRatio = currentIndex / currentText.length;
+            updateCarPosition(playerCar, progressRatio);
+        }
+
+        function updateCarPosition(carElement, ratio) {
+            const trackWidth = document.querySelector('.race-track').clientWidth - 70;
+            const minLeft = 35;
+            const maxLeft = minLeft + trackWidth;
+            const currentLeft = minLeft + (ratio * trackWidth);
+            carElement.style.left = `${Math.min(maxLeft, Math.max(minLeft, currentLeft))}px`;
+        }
+
+        function updateTimer() {
+            if (!startTime) return;
+            const elapsedMs = Date.now() - startTime;
+            const elapsedSeconds = elapsedMs / 1000;
+            statTime.textContent = elapsedSeconds.toFixed(1) + 's';
+            updateStats();
+
+            // Update Ghost Car Position if ghost checkpoints exist
+            if (ghostCheckpoints && ghostCheckpoints.length > 0) {
+                let ghostProgress = 0;
+                for (let i = 0; i < ghostCheckpoints.length; i++) {
+                    if (ghostCheckpoints[i].t <= elapsedMs) {
+                        ghostProgress = ghostCheckpoints[i].p;
+                    } else {
+                        break;
+                    }
+                }
+                updateCarPosition(ghostCar, ghostProgress);
+            }
+        }
+
+        function updateStats() {
+            if (!startTime) return;
+            const elapsedMinutes = (Date.now() - startTime) / 60000;
+            
+            let wpm = 0;
+            if (elapsedMinutes > 0) {
+                wpm = Math.round((correctCharsCount / 5) / elapsedMinutes);
+            }
+            statWpm.textContent = wpm < 0 ? 0 : wpm;
+
+            let accuracy = 100;
+            if (totalTypedCount > 0) {
+                accuracy = Math.max(0, Math.round(((totalTypedCount - errorsCount) / totalTypedCount) * 100));
+            }
+            statAccuracy.textContent = accuracy + '%';
+        }
+
+        function finishGame() {
+            isFinished = true;
+            clearInterval(timerInterval);
+
+            updateCarPosition(playerCar, 1.0);
+
+            const elapsedMs = Date.now() - startTime;
+            const elapsedSeconds = (elapsedMs / 1000).toFixed(1);
+            const elapsedMinutes = elapsedMs / 60000;
+            const minutesFormatted = elapsedMinutes.toFixed(4);
+
+            const wordsEquivalent = (correctCharsCount / 5).toFixed(2);
+            const finalWpm = elapsedMinutes > 0 ? Math.round((correctCharsCount / 5) / elapsedMinutes) : 0;
+            const finalAccuracy = totalTypedCount > 0 ? Math.max(0, Math.round(((totalTypedCount - errorsCount) / totalTypedCount) * 100)) : 100;
+
+            document.getElementById('res-wpm').textContent = finalWpm;
+            document.getElementById('res-accuracy').textContent = finalAccuracy + '%';
+            document.getElementById('res-time').textContent = elapsedSeconds + 's';
+            document.getElementById('res-chars').textContent = correctCharsCount;
+
+            // Calculation Breakdown
+            document.getElementById('res-calculation').textContent = 
+                `(${correctCharsCount} correct chars / 5) / ${minutesFormatted} min = ${wordsEquivalent} words / ${minutesFormatted} min = ${finalWpm} WPM`;
+
+            // Save History (Last 10 runs)
+            let history = JSON.parse(localStorage.getItem('keyrush_history') || '[]');
+            history.push({ wpm: finalWpm, accuracy: finalAccuracy, time: elapsedSeconds });
+            if (history.length > 10) history = history.slice(-10);
+            localStorage.setItem('keyrush_history', JSON.stringify(history));
+
+            renderHistoryChart(history);
+
+            // Check if New Personal Best & Save Ghost
+            const storageKey = `keyrush_ghost_${currentLevel}_${currentTextIndex}`;
+            const bestWpmKey = `keyrush_bestwpm_${currentLevel}_${currentTextIndex}`;
+            const prevBestWpm = parseInt(localStorage.getItem(bestWpmKey) || '0', 10);
+
+            const pbContainer = document.getElementById('pb-container');
+            if (finalWpm > prevBestWpm && errorsCount === 0) {
+                localStorage.setItem(bestWpmKey, finalWpm);
+                localStorage.setItem(storageKey, JSON.stringify(runCheckpoints));
+                pbContainer.innerHTML = '<div class="pb-badge">New Personal Best! 🏆</div>';
+            } else if (!localStorage.getItem(storageKey)) {
+                localStorage.setItem(bestWpmKey, finalWpm);
+                localStorage.setItem(storageKey, JSON.stringify(runCheckpoints));
+                pbContainer.innerHTML = '<div class="pb-badge">First Run Saved as Ghost! 👻</div>';
+            } else {
+                pbContainer.innerHTML = '';
+            }
+
+            switchScreen('results-screen');
+        }
+
+        function renderHistoryChart(history) {
+            const svg = document.getElementById('history-chart');
+            svg.innerHTML = '';
+
+            if (!history || history.length === 0) return;
+
+            const width = 500;
+            const height = 120;
+            const padding = 20;
+            const maxWpm = Math.max(...history.map(h => h.wpm), 50);
+
+            const points = history.map((h, i) => {
+                const x = padding + (i / (Math.max(history.length - 1, 1))) * (width - 2 * padding);
+                const y = height - padding - (h.wpm / maxWpm) * (height - 2 * padding);
+                return { x, y, wpm: h.wpm };
+            });
+
+            // Draw line
+            if (points.length > 1) {
+                const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathData);
+                path.setAttribute('stroke', '#3b82f6');
+                path.setAttribute('stroke-width', '3');
+                path.setAttribute('fill', 'none');
+                svg.appendChild(path);
+            }
+
+            // Draw points and labels
+            points.forEach(p => {
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', p.x);
+                circle.setAttribute('cy', p.y);
+                circle.setAttribute('r', '4');
+                circle.setAttribute('fill', '#60a5fa');
+                svg.appendChild(circle);
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', p.x);
+                text.setAttribute('y', p.y - 10);
+                text.setAttribute('fill', '#f8fafc');
+                text.setAttribute('font-size', '10');
+                text.setAttribute('text-anchor', 'middle');
+                text.textContent = p.wpm;
+                svg.appendChild(text);
+            });
+        }
+
+        function resetToLevelScreen() {
+            clearInterval(timerInterval);
+            switchScreen('level-screen');
+        }
+
+        function restartGame() {
+            startGame(currentLevel);
+        }
+    </script>
+</body>
+</html>
